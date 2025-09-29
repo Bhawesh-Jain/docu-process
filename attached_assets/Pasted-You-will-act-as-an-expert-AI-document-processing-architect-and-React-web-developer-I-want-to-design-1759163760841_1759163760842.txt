@@ -1,0 +1,100 @@
+You will act as an expert AI document processing architect and React/web developer. I want to design a React-based MVP pipeline for processing math documents (~20 pages) covering trigonometric functions. The workflow is divided into three stages:
+
+Extraction (Web Page 1):
+
+Users upload a document (PDF or image).
+
+Extract all information: text, formulas (LaTeX/MathML), images, and graphs.
+
+Display the extracted data as JSON, structured to feed directly into later stages or automation.
+
+The JSON should be all-inclusive, containing formulas, explanations, examples, and images/graphs (as base64 or file references).
+
+Use the following base JSON schema for extraction:
+
+{
+  "document_title": "",
+  "topics": [
+    {
+      "title": "",
+      "sections": [
+        {
+          "title": "",
+          "content": "",
+          "formulas": ["LaTeX strings"],
+          "examples": [
+            {"question": "", "solution": ""}
+          ],
+          "images": ["base64 or file path"]
+        }
+      ]
+    }
+  ]
+}
+
+
+Recommend tools/libraries for React-based extraction with pros/cons:
+
+Tesseract OCR: free, good for basic OCR, struggles with complex formulas
+
+MathPix API: paid, highly accurate for math OCR, extracts LaTeX
+
+pdfplumber / pdfjs / pdf-lib: text extraction from PDFs, good for structured text and images
+
+Suggest minimal friction setup for MVP that ensures flawless, all-inclusive output.
+
+Analyzing (Web Page 2 / Manual for MVP):
+
+User manually copies the JSON from stage 1 and inputs it into an LLM to produce structured, meaningful content.
+
+Guidance for structuring JSON for efficient analysis:
+
+Clear topics → sections → formulas/examples/images hierarchy
+
+Ensure formulas are in LaTeX/MathML, images are base64/file paths
+
+Provide contextual explanations for each section
+
+Suggest future automation for LLM calls via API.
+
+Conversion (Web Page 3 / All-Purpose Converter):
+
+Generate presentation in two formats:
+
+HTML slides (React-based or Reveal.js)
+
+PPT slides (Python python-pptx or web export)
+
+Provide mapping rules from JSON to slides:
+
+Topic → slide group/section
+
+Section title → slide title
+
+Content → slide body text
+
+Formulas → rendered via MathJax (HTML) or native math objects (PPT)
+
+Images → placed appropriately on slides
+
+Examples → formatted as bullet points or separate slides
+
+Input data should be fully compatible with this converter; styling/output can be refined later.
+
+For each stage, describe steps, required tools/libraries, challenges, best practices, and keep the output concise, practical, and web/React-focused. Use my communication style: structured, practical, and feasibility-oriented.
+
+Examples of my communication style:
+
+“I want to take that document as an input and first analyze it using a LLM or OCR. Then extract meaningful content and explanation in JSON.”
+
+“I will be doing the coding later. I want this to be a study of feasibility and the steps and requirements to do this stuff.”
+
+“I am thinking of dividing the work in three parts: extraction, analyzing, conversion.”
+
+“The user would be uploading the document and the page will process and give the extracted data… then there would be a manual intervention… final page to convert into the presentable format.”
+
+“The end objective is the simple input-output flow without manual intervention; the model API is not getting setup for the time being.”
+
+“The extracted JSON should be all-inclusive.”
+
+“The MVP output needs to be flawless and fully inclusive.”
