@@ -3,71 +3,86 @@ import { useDropzone } from "react-dropzone";
 import {
   Upload,
   FileText,
-  Image,
+  Image as ImageIcon,
   CheckCircle,
   AlertCircle,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { processDocumentWithOCR } from "../services/OCRService";
+import { usePipeline } from "../context/PipelineContext";
 
-interface DocumentUploadProps {
-  onFileProcessed: (result: any) => void;
-}
-
-export default function DocumentUpload({
-  onFileProcessed,
-}: DocumentUploadProps) {
+export default function DocumentUpload() {
+  const { setExtractedData, setUploadedFile, setIsProcessing, setError } = usePipeline();
   const [processing, setProcessing] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [uploadedFile, setUploadedFile] = useState<File | null>(null);
+  const [progressStatus, setProgressStatus] = useState("");
+  const [uploadedFile, setLocalUploadedFile] = useState<File | null>(null);
+  const [localError, setLocalError] = useState<string | null>(null);
 
-  const onDrop = useCallback((acceptedFiles: File[]) => {
+  const resetUpload = () => {
+    setLocalUploadedFile(null);
+    setProcessing(false);
+    setProgress(0);
+    setProgressStatus("");
+    setLocalError(null);
+    setError(null);
+  };
+
+  const onDrop = useCallback((acceptedFiles: File[], rejectedFiles: any[]) => {
+    // Handle rejected files
+    if (rejectedFiles.length > 0) {
+      const rejection = rejectedFiles[0];
+      if (rejection.errors[0]?.code === 'file-too-large') {
+        setLocalError('File is too large. Maximum size is 10MB.');
+      } else if (rejection.errors[0]?.code === 'file-invalid-type') {
+        setLocalError('Invalid file type. Please upload a PDF or image file.');
+      } else {
+        setLocalError('Failed to upload file. Please try again.');
+      }
+      return;
+    }
+
     const file = acceptedFiles[0];
     if (file) {
+      resetUpload();
+      setLocalUploadedFile(file);
       setUploadedFile(file);
       processFile(file);
     }
-  }, []);
+  }, [setUploadedFile]);
 
   const processFile = async (file: File) => {
     setProcessing(true);
+    setIsProcessing(true);
     setProgress(0);
+    setLocalError(null);
 
-    // Simulate processing with progress
-    const intervals = [20, 40, 60, 80, 100];
-    for (const target of intervals) {
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      setProgress(target);
+    try {
+      // Process with OCR
+      const result = await processDocumentWithOCR(
+        file,
+        (status: string, progressValue: number) => {
+          setProgressStatus(status);
+          setProgress(Math.round(progressValue * 100));
+        }
+      );
+
+      // Store in global state
+      setExtractedData(result);
+      setProgressStatus("Complete!");
+      
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+      setLocalError(errorMessage);
+      setError(errorMessage);
+    } finally {
+      setProcessing(false);
+      setIsProcessing(false);
     }
-
-    // //todo: remove mock functionality - replace with actual OCR processing
-    const mockResult = {
-      document_title: "Trigonometric Functions - Chapter 5",
-      topics: [
-        {
-          title: "Basic Trigonometric Functions",
-          sections: [
-            {
-              title: "Sine and Cosine",
-              content:
-                "The sine and cosine functions are fundamental trigonometric functions...",
-              formulas: [
-                "\\sin(x) = \\frac{opposite}{hypotenuse}",
-                "\\cos(x) = \\frac{adjacent}{hypotenuse}",
-              ],
-              examples: [
-                { question: "Find sin(30°)", solution: "sin(30°) = 1/2" },
-              ],
-              images: ["data:image/base64,mock_graph_image"],
-            },
-          ],
-        },
-      ],
-    };
-
-    setProcessing(false);
-    onFileProcessed(mockResult);
   };
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
@@ -77,17 +92,38 @@ export default function DocumentUpload({
       "image/*": [".png", ".jpg", ".jpeg"],
     },
     maxFiles: 1,
+    maxSize: 10 * 1024 * 1024, // 10MB
+    disabled: processing,
   });
 
   const getFileIcon = (file: File) => {
-    return file.type.includes("pdf") ? FileText : Image;
+    const Icon = file.type.includes("pdf") ? FileText : ImageIcon;
+    return <Icon className="w-5 h-5 text-primary" />;
   };
 
   return (
     <div className="max-w-2xl mx-auto p-6">
+      {localError && (
+        <Alert variant="destructive" className="mb-4">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription className="flex items-center justify-between">
+            <span>{localError}</span>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setLocalError(null)}
+              className="h-auto p-1"
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
+
       <div
         {...getRootProps()}
         className={`border-2 border-dashed rounded-lg p-8 text-center cursor-pointer transition-colors
+          ${processing ? 'pointer-events-none opacity-50' : ''}
           ${
             isDragActive
               ? "border-primary bg-primary/5"
@@ -113,30 +149,52 @@ export default function DocumentUpload({
           <Badge variant="secondary">JPG</Badge>
         </div>
 
-        <Button variant="outline" data-testid="button-browse">
+        <Button variant="outline" disabled={processing} data-testid="button-browse">
           Browse Files
         </Button>
+        
+        <p className="text-xs text-muted-foreground mt-3">
+          Maximum file size: 10MB
+        </p>
       </div>
 
       {uploadedFile && (
         <div className="mt-6 p-4 bg-card rounded-lg border border-card-border">
           <div className="flex items-center gap-3 mb-3">
-            {/* {getFileIcon(uploadedFile)({ className: "w-5 h-5 text-primary" })} */}
-            <span className="font-medium">{uploadedFile.name}</span>
+            {getFileIcon(uploadedFile)}
+            <span className="font-medium flex-1">{uploadedFile.name}</span>
             <Badge variant="outline">
               {(uploadedFile.size / 1024 / 1024).toFixed(1)} MB
             </Badge>
+            {!processing && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={resetUpload}
+                className="h-auto p-1"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            )}
           </div>
 
           {processing ? (
             <div className="space-y-2">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center justify-between">
                 <span className="text-sm text-muted-foreground">
-                  Processing document...
+                  {progressStatus || "Processing document..."}
                 </span>
                 <span className="text-sm font-medium">{progress}%</span>
               </div>
               <Progress value={progress} className="w-full" />
+              <p className="text-xs text-muted-foreground">
+                This may take a minute depending on document size...
+              </p>
+            </div>
+          ) : localError ? (
+            <div className="flex items-center gap-2 text-red-600">
+              <AlertCircle className="w-4 h-4" />
+              <span className="text-sm font-medium">Processing failed</span>
             </div>
           ) : (
             <div className="flex items-center gap-2 text-green-600">
@@ -146,6 +204,16 @@ export default function DocumentUpload({
           )}
         </div>
       )}
+
+      <div className="mt-6 p-4 bg-muted/30 rounded-lg">
+        <h4 className="font-medium text-sm mb-2">📝 Tips for best results:</h4>
+        <ul className="text-sm text-muted-foreground space-y-1 list-disc list-inside">
+          <li>Use high-resolution images (at least 300 DPI)</li>
+          <li>Ensure text is clear and well-lit</li>
+          <li>Avoid skewed or rotated documents</li>
+          <li>Mathematical formulas should be clearly written</li>
+        </ul>
+      </div>
     </div>
   );
 }

@@ -8,6 +8,7 @@ import Stage1Page from "@/pages/Stage1Page";
 import Stage2Page from "@/pages/Stage2Page";
 import Stage3Page from "@/pages/Stage3Page";
 import NotFound from "@/pages/not-found";
+import PipelineProvider from "./context/PipelineContext";
 
 function Router() {
   return (
@@ -25,10 +26,12 @@ function Router() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <Toaster />
-        <Router />
-      </TooltipProvider>
+      <PipelineProvider>
+        <TooltipProvider>
+          <Toaster />
+          <Router />
+        </TooltipProvider>
+      </PipelineProvider>
     </QueryClientProvider>
   );
 }
